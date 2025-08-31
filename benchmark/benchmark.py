@@ -6,6 +6,7 @@ import shutil
 import docker
 import time
 import concurrent.futures
+import pathlib
 from azure_utils.vm_manager import VirtualMachineManager
 from filelock import FileLock
 import urllib.request
@@ -50,12 +51,18 @@ class CodeOceanTask:
         """
         # Define the path to the capsule directory
         capsule_dir = os.path.join(self.dataset_dir, self.capsule_id)
+        cache_dir = os.path.join(os.path.expanduser("~"), ".corebench_cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        cached_tar_path = os.path.join(cache_dir, f"{self.capsule_id}.tar.gz")
 
         # Check if the capsule directory already exists
         if not os.path.exists(capsule_dir):
             # Construct the URL for the capsule archive
             capsule_url = f"https://corebench.cs.princeton.edu/capsules/{self.capsule_id}.tar.gz"
             tar_path = os.path.join(self.dataset_dir, f"{self.capsule_id}.tar.gz")
+
+            if os.path.exists(cached_tar_path):
+                capsule_url = pathlib.Path(cached_tar_path).as_uri()
             
             # Initialize retry variables
             attempt = 0
@@ -64,6 +71,8 @@ class CodeOceanTask:
                     attempt += 1
                     print(f"[Benchmark] Downloading {capsule_url} to {tar_path}...")
                     urllib.request.urlretrieve(capsule_url, tar_path)
+                    if not os.path.exists(cached_tar_path):
+                        shutil.copy(tar_path, cached_tar_path)
                     break  # Exit the loop if download is successful
                 except Exception as e:
                     print(f"[Benchmark] Error downloading {capsule_url} on attempt {attempt}: {e}")
@@ -477,8 +486,9 @@ class CodeOceanBenchmark:
     def run(self):
         tasks = []
         i = 0
-        num_tasks = self.task_limit if self.task_limit is not None else len(json.load(open(self.dataset_results_path, "r")))
-        while len(tasks) < num_tasks:
+        num_tasks = len(json.load(open(self.dataset_results_path, "r")))
+        task_limit = self.task_limit if self.task_limit is not None else num_tasks
+        while i < num_tasks and len(tasks) < task_limit:
             task = CodeOceanTask(json.load(open(self.dataset_results_path, "r"))[i], self.dataset_dir)
             i += 1
 
@@ -582,7 +592,8 @@ class CodeOceanBenchmark:
                     for failed_agent in failed_agents:
                         print(failed_agent)
         else:
-            for task in tasks:
+            for i, task in enumerate(tasks):
+                print(f"====== Running Task {i + 1}/{len(tasks)} ======")
                 # Set up environment locally
                 self.__setup_task_environment(task)
 

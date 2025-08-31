@@ -79,8 +79,8 @@ sudo -E bash autogpt.sh run \
   --skip-reprompt \
   --continuous \
   --log-level DEBUG \
-  --vlm "gpt-4o-mini-2024-07-18" --fast_llm "gpt-4o-mini-2024-07-18" --smart_llm "gpt-4o-mini-2024-07-18" --programmatic_key_check \
   --openai_cost_budget 4
+ # --vlm "gpt-4o-mini-2024-07-18" --fast_llm "gpt-4o-mini-2024-07-18" --smart_llm "gpt-4o-mini-2024-07-18" --programmatic_key_check \
 
 cd ..
 mv autogpt/environment .
